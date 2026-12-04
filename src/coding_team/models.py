@@ -9,6 +9,7 @@ class TaskStatus(StrEnum):
     AWAITING_APPROVAL = "awaiting_approval"
     APPROVED = "approved"
     IMPLEMENTING = "implementing"
+    TESTING = "testing"
     REVIEWING = "reviewing"
     COMPLETED = "completed"
     FAILED = "failed"
@@ -47,7 +48,9 @@ class CodingTask:
     approved_at: str | None = None
     approved_plan_hash: str | None = None
     developer_result: dict[str, Any] | None = None
+    test_result: dict[str, Any] | None = None
     review_result: dict[str, Any] | None = None
+    error: str | None = None
     history: list[dict[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -68,7 +71,9 @@ class CodingTask:
             approved_at=value.get("approved_at"),
             approved_plan_hash=value.get("approved_plan_hash"),
             developer_result=value.get("developer_result"),
+            test_result=value.get("test_result"),
             review_result=value.get("review_result"),
+            error=value.get("error"),
             history=list(value.get("history", [])),
         )
 

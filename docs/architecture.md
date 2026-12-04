@@ -1,9 +1,13 @@
 # Coding Agents Team Architecture
 
-> **Implementation status:** Phase 1 has started with a minimum team consisting
-> of an Orchestrator, Planner, dry-run Developer, and scope Reviewer. Advanced
-> roles and production infrastructure in this document are the intended evolution,
-> not features claimed by the current implementation.
+> **Implementation status:** Phase 2 includes an Orchestrator, Planner, staged
+> command Developer, command Tester, and scope Reviewer. SQLite stores task state
+> and append-only transitions. Container isolation and advanced roles remain
+> future work.
+
+The default provider adapter is OpenCode with the local Ollama model
+`qwen2.5-coder:7b`. OpenCode supplies the editing loop while the orchestrator
+retains approval, staging, scope enforcement, testing, and review authority.
 
 ## 1. Purpose
 
@@ -355,13 +359,17 @@ Current minimum implementation:
 
 - typed task, plan, and workflow-state models;
 - CLI-based planning, approval, execution, and status commands;
-- JSON task persistence with atomic file replacement;
+- SQLite task persistence and append-only workflow transition events;
 - approval bound to a SHA-256 plan hash;
-- a dry-run Developer adapter and independent scope Reviewer;
-- tests for unapproved execution, normal approval, and changed-plan rejection.
+- a staged command Developer that works in a temporary workspace copy;
+- a command Tester and independent scope Reviewer;
+- allowlisted subprocess environment, timeouts, and bounded output capture;
+- CI checks for tests, linting, and strict static typing;
+- tests for approval, plan integrity, failed validation, scope violations, and
+  command timeouts.
 
-The DAG scheduler and append-only production audit store remain Phase 1 follow-up
-work.
+Hard process and network isolation, a distributed DAG scheduler, and a production
+audit service remain follow-up work.
 
 ### Phase 2: isolated team execution
 

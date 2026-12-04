@@ -10,8 +10,17 @@ class DeveloperAgent(Protocol):
     def implement(self, plan: Plan) -> dict[str, Any]: ...
 
 
+class TesterAgent(Protocol):
+    def test(self, plan: Plan) -> dict[str, Any]: ...
+
+
 class ReviewerAgent(Protocol):
-    def review(self, plan: Plan, result: dict[str, Any]) -> dict[str, Any]: ...
+    def review(
+        self,
+        plan: Plan,
+        developer_result: dict[str, Any],
+        test_result: dict[str, Any],
+    ) -> dict[str, Any]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,16 +59,33 @@ class DryRunDeveloper:
 
 
 @dataclass(frozen=True, slots=True)
-class ScopeReviewer:
-    """Checks that the developer reports only files approved by the user."""
+class PassingTester:
+    """Explicit test double used only for dry runs and unit tests."""
 
-    def review(self, plan: Plan, result: dict[str, Any]) -> dict[str, Any]:
+    def test(self, plan: Plan) -> dict[str, Any]:
+        del plan
+        return {"passed": True, "commands": [], "status": "dry_run"}
+
+
+@dataclass(frozen=True, slots=True)
+class ScopeReviewer:
+    """Checks approved file scope and requires successful validation."""
+
+    def review(
+        self,
+        plan: Plan,
+        developer_result: dict[str, Any],
+        test_result: dict[str, Any],
+    ) -> dict[str, Any]:
         approved = set(plan.files)
-        changed = {str(path) for path in result.get("changed_files", [])}
+        changed = {str(path) for path in developer_result.get("changed_files", [])}
         unexpected = sorted(changed - approved)
+        tests_passed = test_result.get("passed") is True
+        review_passed = not unexpected and tests_passed
         return {
-            "approved": not unexpected,
+            "approved": review_passed,
             "unexpected_files": unexpected,
-            "summary": "Scope review passed." if not unexpected else "Scope review failed.",
+            "tests_passed": tests_passed,
+            "summary": "Review passed." if review_passed else "Review failed.",
         }
 

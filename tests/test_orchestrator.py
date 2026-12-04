@@ -7,7 +7,8 @@ from typing import Any
 
 from coding_team.agents import Planner, ScopeReviewer
 from coding_team.models import Plan, TaskStatus
-from coding_team.orchestrator import JsonTaskStore, Orchestrator
+from coding_team.orchestrator import Orchestrator
+from coding_team.store import SQLiteTaskStore
 
 
 class RecordingDeveloper:
@@ -19,16 +20,30 @@ class RecordingDeveloper:
         return {"changed_files": list(plan.files), "status": "implemented"}
 
 
+class RecordingTester:
+    def __init__(self, passed: bool = True) -> None:
+        self.calls = 0
+        self.passed = passed
+
+    def test(self, plan: Plan) -> dict[str, Any]:
+        del plan
+        self.calls += 1
+        return {"passed": self.passed, "commands": []}
+
+
 class CodingTeamTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary_directory.cleanup)
         self.developer = RecordingDeveloper()
-        self.store = JsonTaskStore(Path(self.temporary_directory.name))
+        self.tester = RecordingTester()
+        self.store = SQLiteTaskStore(Path(self.temporary_directory.name) / "state.db")
+        self.addCleanup(self.store.close)
         self.team = Orchestrator(
             store=self.store,
             planner=Planner(),
             developer=self.developer,
+            tester=self.tester,
             reviewer=ScopeReviewer(),
         )
 
@@ -53,6 +68,18 @@ class CodingTeamTests(unittest.TestCase):
         self.assertEqual(completed.status, TaskStatus.COMPLETED)
         self.assertTrue(completed.review_result["approved"])
         self.assertEqual(self.developer.calls, 1)
+        self.assertEqual(self.tester.calls, 1)
+        self.assertEqual(
+            [event["state"] for event in self.store.events(task.id)],
+            [
+                "awaiting_approval",
+                "approved",
+                "implementing",
+                "testing",
+                "reviewing",
+                "completed",
+            ],
+        )
 
     def test_modified_plan_invalidates_approval(self) -> None:
         task = self.team.propose("Add a feature", ("src/feature.py",))
@@ -64,6 +91,22 @@ class CodingTeamTests(unittest.TestCase):
             self.team.execute(task.id)
 
         self.assertEqual(self.developer.calls, 0)
+
+    def test_failed_tests_prevent_completion(self) -> None:
+        self.team = Orchestrator(
+            store=self.store,
+            planner=Planner(),
+            developer=self.developer,
+            tester=RecordingTester(passed=False),
+            reviewer=ScopeReviewer(),
+        )
+        task = self.team.propose("Add a feature", ("src/feature.py",))
+        self.team.approve(task.id, "Project owner")
+
+        completed = self.team.execute(task.id)
+
+        self.assertEqual(completed.status, TaskStatus.FAILED)
+        self.assertFalse(completed.review_result["approved"])
 
 
 if __name__ == "__main__":

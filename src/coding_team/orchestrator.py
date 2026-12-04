@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 
-from .agents import DeveloperAgent, Planner, ReviewerAgent
+from .agents import DeveloperAgent, Planner, ReviewerAgent, TesterAgent
 from .models import CodingTask, Plan, TaskStatus
+from .store import TaskStore
 
 
 def _now() -> str:
@@ -20,41 +19,30 @@ def _hash_plan(plan: Plan) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-class JsonTaskStore:
-    def __init__(self, directory: Path) -> None:
-        self._directory = directory
-
-    def save(self, task: CodingTask) -> None:
-        self._directory.mkdir(parents=True, exist_ok=True)
-        destination = self._directory / f"{task.id}.json"
-        temporary = destination.with_suffix(".tmp")
-        temporary.write_text(json.dumps(task.to_dict(), indent=2), encoding="utf-8")
-        os.replace(temporary, destination)
-
-    def load(self, task_id: str) -> CodingTask:
-        if not task_id or any(character not in "0123456789abcdef-" for character in task_id):
-            raise ValueError("invalid task id")
-        path = self._directory / f"{task_id}.json"
-        if not path.is_file():
-            raise KeyError(f"task not found: {task_id}")
-        value = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(value, dict):
-            raise ValueError("invalid task record")
-        return CodingTask.from_dict(value)
-
-
 class Orchestrator:
     def __init__(
         self,
-        store: JsonTaskStore,
+        store: TaskStore,
         planner: Planner,
         developer: DeveloperAgent,
+        tester: TesterAgent,
         reviewer: ReviewerAgent,
     ) -> None:
         self._store = store
         self._planner = planner
         self._developer = developer
+        self._tester = tester
         self._reviewer = reviewer
+
+    def get(self, task_id: str) -> CodingTask:
+        return self._store.load(task_id)
+
+    def _transition(self, task: CodingTask, status: TaskStatus) -> None:
+        occurred_at = _now()
+        task.status = status
+        task.history.append({"at": occurred_at, "state": status.value})
+        self._store.save(task)
+        self._store.append_event(task.id, occurred_at, status.value)
 
     def propose(self, objective: str, files: tuple[str, ...]) -> CodingTask:
         plan = self._planner.create_plan(objective, files)
@@ -68,6 +56,7 @@ class Orchestrator:
             history=[{"at": created_at, "state": TaskStatus.AWAITING_APPROVAL.value}],
         )
         self._store.save(task)
+        self._store.append_event(task.id, created_at, TaskStatus.AWAITING_APPROVAL.value)
         return task
 
     def approve(self, task_id: str, approver: str) -> CodingTask:
@@ -76,12 +65,10 @@ class Orchestrator:
             raise RuntimeError("only a task awaiting approval can be approved")
         if not approver.strip():
             raise ValueError("approver must not be empty")
-        task.status = TaskStatus.APPROVED
         task.approved_by = approver.strip()
         task.approved_at = _now()
         task.approved_plan_hash = task.plan_hash
-        task.history.append({"at": task.approved_at, "state": TaskStatus.APPROVED.value})
-        self._store.save(task)
+        self._transition(task, TaskStatus.APPROVED)
         return task
 
     def execute(self, task_id: str) -> CodingTask:
@@ -91,28 +78,25 @@ class Orchestrator:
         if task.approved_plan_hash != task.plan_hash or _hash_plan(task.plan) != task.plan_hash:
             raise PermissionError("the approved plan has changed and requires new approval")
 
-        task.status = TaskStatus.IMPLEMENTING
-        task.history.append({"at": _now(), "state": TaskStatus.IMPLEMENTING.value})
-        self._store.save(task)
+        self._transition(task, TaskStatus.IMPLEMENTING)
         try:
             task.developer_result = self._developer.implement(task.plan)
-            task.status = TaskStatus.REVIEWING
-            task.history.append({"at": _now(), "state": TaskStatus.REVIEWING.value})
-            self._store.save(task)
-
-            task.review_result = self._reviewer.review(task.plan, task.developer_result)
-            task.status = (
+            self._transition(task, TaskStatus.TESTING)
+            task.test_result = self._tester.test(task.plan)
+            self._transition(task, TaskStatus.REVIEWING)
+            task.review_result = self._reviewer.review(
+                task.plan, task.developer_result, task.test_result
+            )
+            final_status = (
                 TaskStatus.COMPLETED
                 if task.review_result.get("approved") is True
                 else TaskStatus.FAILED
             )
-        except Exception:
-            task.status = TaskStatus.FAILED
-            task.history.append({"at": _now(), "state": TaskStatus.FAILED.value})
-            self._store.save(task)
+        except Exception as error:
+            task.error = str(error)
+            self._transition(task, TaskStatus.FAILED)
             raise
 
-        task.history.append({"at": _now(), "state": task.status.value})
-        self._store.save(task)
+        self._transition(task, final_status)
         return task
 

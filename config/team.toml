@@ -1,5 +1,23 @@
 version = 1
 
+[execution]
+timeout_seconds = 900
+
+# Configure a provider-specific coding command before real execution. The command
+# receives JSON on stdin with `objective` and approved `files`. It runs in a
+# temporary workspace; only approved changes are copied back after success.
+developer_command = [
+  "python",
+  "src/coding_team/opencode_adapter.py",
+  "--model",
+  "ollama/qwen2.5-coder:7b",
+]
+
+# Commands run in order after implementation. They execute without a shell.
+test_commands = [
+  ["python", "-m", "unittest", "discover", "-s", "tests", "-v"],
+]
+
 [[agents]]
 id = "orchestrator"
 role = "Orchestrator"
@@ -19,4 +37,9 @@ responsibility = "Implement only an approved plan."
 id = "reviewer"
 role = "Reviewer"
 responsibility = "Independently review the developer result and approved scope."
+
+[[agents]]
+id = "tester"
+role = "Tester"
+responsibility = "Run approved validation commands and report evidence."
 
