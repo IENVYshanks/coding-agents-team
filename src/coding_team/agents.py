@@ -14,12 +14,32 @@ class TesterAgent(Protocol):
     def test(self, plan: Plan) -> dict[str, Any]: ...
 
 
+class SecurityAgent(Protocol):
+    def inspect(
+        self,
+        plan: Plan,
+        developer_result: dict[str, Any],
+        test_result: dict[str, Any],
+    ) -> dict[str, Any]: ...
+
+
 class ReviewerAgent(Protocol):
     def review(
         self,
         plan: Plan,
         developer_result: dict[str, Any],
         test_result: dict[str, Any],
+    ) -> dict[str, Any]: ...
+
+
+class DocumentationAgent(Protocol):
+    def document(
+        self,
+        plan: Plan,
+        developer_result: dict[str, Any],
+        test_result: dict[str, Any],
+        security_result: dict[str, Any],
+        review_result: dict[str, Any],
     ) -> dict[str, Any]: ...
 
 
@@ -68,6 +88,29 @@ class PassingTester:
 
 
 @dataclass(frozen=True, slots=True)
+class PolicySecurityReviewer:
+    """Fails closed when validation fails or changed files exceed the plan."""
+
+    def inspect(
+        self,
+        plan: Plan,
+        developer_result: dict[str, Any],
+        test_result: dict[str, Any],
+    ) -> dict[str, Any]:
+        approved = set(plan.files)
+        changed = {str(path) for path in developer_result.get("changed_files", [])}
+        unexpected = sorted(changed - approved)
+        findings = [f"Unexpected changed file: {path}" for path in unexpected]
+        if test_result.get("passed") is not True:
+            findings.append("Validation did not pass.")
+        return {
+            "approved": not findings,
+            "findings": findings,
+            "summary": "Security review passed." if not findings else "Security review failed.",
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class ScopeReviewer:
     """Checks approved file scope and requires successful validation."""
 
@@ -87,5 +130,28 @@ class ScopeReviewer:
             "unexpected_files": unexpected,
             "tests_passed": tests_passed,
             "summary": "Review passed." if review_passed else "Review failed.",
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentationReporter:
+    """Creates a structured handoff without changing repository files."""
+
+    def document(
+        self,
+        plan: Plan,
+        developer_result: dict[str, Any],
+        test_result: dict[str, Any],
+        security_result: dict[str, Any],
+        review_result: dict[str, Any],
+    ) -> dict[str, Any]:
+        del developer_result
+        return {
+            "status": "documented",
+            "objective": plan.objective,
+            "changed_files": list(plan.files),
+            "validation_passed": test_result.get("passed") is True,
+            "security_approved": security_result.get("approved") is True,
+            "review_approved": review_result.get("approved") is True,
         }
 

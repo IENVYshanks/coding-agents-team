@@ -5,7 +5,12 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from coding_team.agents import Planner, ScopeReviewer
+from coding_team.agents import (
+    DocumentationReporter,
+    Planner,
+    PolicySecurityReviewer,
+    ScopeReviewer,
+)
 from coding_team.models import Plan, TaskStatus
 from coding_team.orchestrator import Orchestrator
 from coding_team.store import SQLiteTaskStore
@@ -31,12 +36,27 @@ class RecordingTester:
         return {"passed": self.passed, "commands": []}
 
 
+class RecordingDocumentation(DocumentationReporter):
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def document(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        self.calls += 1
+        return super().document(*args, **kwargs)
+
+
+class RejectingSecurity(PolicySecurityReviewer):
+    def inspect(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        return {"approved": False, "findings": ["blocked"], "summary": "failed"}
+
+
 class CodingTeamTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary_directory.cleanup)
         self.developer = RecordingDeveloper()
         self.tester = RecordingTester()
+        self.documentation = RecordingDocumentation()
         self.store = SQLiteTaskStore(Path(self.temporary_directory.name) / "state.db")
         self.addCleanup(self.store.close)
         self.team = Orchestrator(
@@ -44,7 +64,9 @@ class CodingTeamTests(unittest.TestCase):
             planner=Planner(),
             developer=self.developer,
             tester=self.tester,
+            security=PolicySecurityReviewer(),
             reviewer=ScopeReviewer(),
+            documentation=self.documentation,
         )
 
     def test_unapproved_task_cannot_execute(self) -> None:
@@ -69,6 +91,8 @@ class CodingTeamTests(unittest.TestCase):
         self.assertTrue(completed.review_result["approved"])
         self.assertEqual(self.developer.calls, 1)
         self.assertEqual(self.tester.calls, 1)
+        self.assertEqual(self.documentation.calls, 1)
+        self.assertEqual(completed.documentation_result["status"], "documented")
         self.assertEqual(
             [event["state"] for event in self.store.events(task.id)],
             [
@@ -76,7 +100,9 @@ class CodingTeamTests(unittest.TestCase):
                 "approved",
                 "implementing",
                 "testing",
+                "security_reviewing",
                 "reviewing",
+                "documenting",
                 "completed",
             ],
         )
@@ -98,7 +124,9 @@ class CodingTeamTests(unittest.TestCase):
             planner=Planner(),
             developer=self.developer,
             tester=RecordingTester(passed=False),
+            security=PolicySecurityReviewer(),
             reviewer=ScopeReviewer(),
+            documentation=self.documentation,
         )
         task = self.team.propose("Add a feature", ("src/feature.py",))
         self.team.approve(task.id, "Project owner")
@@ -106,7 +134,29 @@ class CodingTeamTests(unittest.TestCase):
         completed = self.team.execute(task.id)
 
         self.assertEqual(completed.status, TaskStatus.FAILED)
-        self.assertFalse(completed.review_result["approved"])
+        self.assertFalse(completed.security_result["approved"])
+        self.assertIsNone(completed.review_result)
+        self.assertEqual(self.documentation.calls, 0)
+
+    def test_security_rejection_prevents_review_and_documentation(self) -> None:
+        self.team = Orchestrator(
+            store=self.store,
+            planner=Planner(),
+            developer=self.developer,
+            tester=self.tester,
+            security=RejectingSecurity(),
+            reviewer=ScopeReviewer(),
+            documentation=self.documentation,
+        )
+        task = self.team.propose("Add a feature", ("src/feature.py",))
+        self.team.approve(task.id, "Project owner")
+
+        completed = self.team.execute(task.id)
+
+        self.assertEqual(completed.status, TaskStatus.FAILED)
+        self.assertEqual(completed.security_result["findings"], ["blocked"])
+        self.assertIsNone(completed.review_result)
+        self.assertEqual(self.documentation.calls, 0)
 
 
 if __name__ == "__main__":

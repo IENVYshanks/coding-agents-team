@@ -7,7 +7,14 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from .agents import DryRunDeveloper, PassingTester, Planner, ScopeReviewer
+from .agents import (
+    DocumentationReporter,
+    DryRunDeveloper,
+    PassingTester,
+    Planner,
+    PolicySecurityReviewer,
+    ScopeReviewer,
+)
 from .doctor import run_doctor
 from .execution import CommandTester, StagedCommandDeveloper
 from .orchestrator import Orchestrator
@@ -76,7 +83,9 @@ def _orchestrator(state_db: Path, config: Path, real_execution: bool) -> Orchest
         planner=Planner(),
         developer=developer,
         tester=tester,
+        security=PolicySecurityReviewer(),
         reviewer=ScopeReviewer(),
+        documentation=DocumentationReporter(),
     )
 
 

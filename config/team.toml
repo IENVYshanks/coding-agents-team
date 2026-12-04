@@ -43,3 +43,13 @@ id = "tester"
 role = "Tester"
 responsibility = "Run approved validation commands and report evidence."
 
+[[agents]]
+id = "security"
+role = "Security"
+responsibility = "Fail closed on validation failure or approved-scope violations."
+
+[[agents]]
+id = "documentation"
+role = "Documentation"
+responsibility = "Produce a structured implementation and validation handoff."
+

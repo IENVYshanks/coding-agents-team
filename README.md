@@ -24,13 +24,15 @@ standards.
 
 ## Current team
 
-The current version contains five roles:
+The current version contains seven roles:
 
 - **Orchestrator** controls state and blocks unapproved implementation.
 - **Planner** turns an objective and file list into a bounded plan.
 - **Developer** runs a configured coding command in a temporary workspace copy.
 - **Tester** runs configured validation commands after implementation.
+- **Security** fails closed on validation failure or approved-scope violations.
 - **Reviewer** requires successful tests and verifies the approved file scope.
+- **Documentation** produces a structured handoff after all quality gates pass.
 
 Task state and append-only transitions are stored in SQLite at
 `.coding-team/state.db`. Approval is bound to a SHA-256 plan hash, so a changed
@@ -96,5 +98,5 @@ python -m unittest discover -s tests -v
 The temporary workspace controls which changes are copied back, but it is not an
 OS security sandbox. Production deployments should run the Developer in an
 ephemeral container or microVM with filesystem and network access denied by
-default. Security and Documentation agents are the next team additions.
+default. Provider-backed security analysis remains future work.
 

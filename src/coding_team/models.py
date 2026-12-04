@@ -10,7 +10,9 @@ class TaskStatus(StrEnum):
     APPROVED = "approved"
     IMPLEMENTING = "implementing"
     TESTING = "testing"
+    SECURITY_REVIEWING = "security_reviewing"
     REVIEWING = "reviewing"
+    DOCUMENTING = "documenting"
     COMPLETED = "completed"
     FAILED = "failed"
 
@@ -49,7 +51,9 @@ class CodingTask:
     approved_plan_hash: str | None = None
     developer_result: dict[str, Any] | None = None
     test_result: dict[str, Any] | None = None
+    security_result: dict[str, Any] | None = None
     review_result: dict[str, Any] | None = None
+    documentation_result: dict[str, Any] | None = None
     error: str | None = None
     history: list[dict[str, str]] = field(default_factory=list)
 
@@ -72,7 +76,9 @@ class CodingTask:
             approved_plan_hash=value.get("approved_plan_hash"),
             developer_result=value.get("developer_result"),
             test_result=value.get("test_result"),
+            security_result=value.get("security_result"),
             review_result=value.get("review_result"),
+            documentation_result=value.get("documentation_result"),
             error=value.get("error"),
             history=list(value.get("history", [])),
         )

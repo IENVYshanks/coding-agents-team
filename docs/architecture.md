@@ -1,9 +1,9 @@
 # Coding Agents Team Architecture
 
 > **Implementation status:** Phase 2 includes an Orchestrator, Planner, staged
-> command Developer, command Tester, and scope Reviewer. SQLite stores task state
-> and append-only transitions. Container isolation and advanced roles remain
-> future work.
+> command Developer, command Tester, policy Security reviewer, scope Reviewer,
+> and Documentation reporter. SQLite stores task state and append-only
+> transitions. Container isolation remains future work.
 
 The default provider adapter is OpenCode with the local Ollama model
 `qwen3:4b-instruct`. OpenCode supplies the editing loop while the orchestrator
@@ -363,6 +363,7 @@ Current minimum implementation:
 - approval bound to a SHA-256 plan hash;
 - a staged command Developer that works in a temporary workspace copy;
 - a command Tester and independent scope Reviewer;
+- a fail-closed Security gate and structured Documentation handoff;
 - allowlisted subprocess environment, timeouts, and bounded output capture;
 - CI checks for tests, linting, and strict static typing;
 - tests for approval, plan integrity, failed validation, scope violations, and

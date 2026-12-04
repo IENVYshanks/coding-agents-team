@@ -5,7 +5,14 @@ import json
 import uuid
 from datetime import UTC, datetime
 
-from .agents import DeveloperAgent, Planner, ReviewerAgent, TesterAgent
+from .agents import (
+    DeveloperAgent,
+    DocumentationAgent,
+    Planner,
+    ReviewerAgent,
+    SecurityAgent,
+    TesterAgent,
+)
 from .models import CodingTask, Plan, TaskStatus
 from .store import TaskStore
 
@@ -26,13 +33,17 @@ class Orchestrator:
         planner: Planner,
         developer: DeveloperAgent,
         tester: TesterAgent,
+        security: SecurityAgent,
         reviewer: ReviewerAgent,
+        documentation: DocumentationAgent,
     ) -> None:
         self._store = store
         self._planner = planner
         self._developer = developer
         self._tester = tester
+        self._security = security
         self._reviewer = reviewer
+        self._documentation = documentation
 
     def get(self, task_id: str) -> CodingTask:
         return self._store.load(task_id)
@@ -83,15 +94,29 @@ class Orchestrator:
             task.developer_result = self._developer.implement(task.plan)
             self._transition(task, TaskStatus.TESTING)
             task.test_result = self._tester.test(task.plan)
+            self._transition(task, TaskStatus.SECURITY_REVIEWING)
+            task.security_result = self._security.inspect(
+                task.plan, task.developer_result, task.test_result
+            )
+            if task.security_result.get("approved") is not True:
+                self._transition(task, TaskStatus.FAILED)
+                return task
             self._transition(task, TaskStatus.REVIEWING)
             task.review_result = self._reviewer.review(
                 task.plan, task.developer_result, task.test_result
             )
-            final_status = (
-                TaskStatus.COMPLETED
-                if task.review_result.get("approved") is True
-                else TaskStatus.FAILED
+            if task.review_result.get("approved") is not True:
+                self._transition(task, TaskStatus.FAILED)
+                return task
+            self._transition(task, TaskStatus.DOCUMENTING)
+            task.documentation_result = self._documentation.document(
+                task.plan,
+                task.developer_result,
+                task.test_result,
+                task.security_result,
+                task.review_result,
             )
+            final_status = TaskStatus.COMPLETED
         except Exception as error:
             task.error = str(error)
             self._transition(task, TaskStatus.FAILED)
