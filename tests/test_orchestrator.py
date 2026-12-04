@@ -36,13 +36,26 @@ class RecordingTester:
         return {"passed": self.passed, "commands": []}
 
 
-class RecordingDocumentation(DocumentationReporter):
+class RecordingDocumentation:
     def __init__(self) -> None:
         self.calls = 0
 
-    def document(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+    def document(
+        self,
+        plan: Plan,
+        developer_result: dict[str, Any],
+        test_result: dict[str, Any],
+        security_result: dict[str, Any],
+        review_result: dict[str, Any],
+    ) -> dict[str, Any]:
         self.calls += 1
-        return super().document(*args, **kwargs)
+        return DocumentationReporter().document(
+            plan,
+            developer_result,
+            test_result,
+            security_result,
+            review_result,
+        )
 
 
 class RejectingSecurity(PolicySecurityReviewer):
