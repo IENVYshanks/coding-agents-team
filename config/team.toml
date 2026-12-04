@@ -1,0 +1,22 @@
+version = 1
+
+[[agents]]
+id = "orchestrator"
+role = "Orchestrator"
+responsibility = "Control workflow state and enforce approval."
+
+[[agents]]
+id = "planner"
+role = "Planner"
+responsibility = "Create the implementation plan and exact file scope."
+
+[[agents]]
+id = "developer"
+role = "Developer"
+responsibility = "Implement only an approved plan."
+
+[[agents]]
+id = "reviewer"
+role = "Reviewer"
+responsibility = "Independently review the developer result and approved scope."
+

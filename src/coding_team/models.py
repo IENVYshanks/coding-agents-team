@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from enum import StrEnum
+from typing import Any
+
+
+class TaskStatus(StrEnum):
+    AWAITING_APPROVAL = "awaiting_approval"
+    APPROVED = "approved"
+    IMPLEMENTING = "implementing"
+    REVIEWING = "reviewing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    objective: str
+    steps: tuple[str, ...]
+    files: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "objective": self.objective,
+            "steps": list(self.steps),
+            "files": list(self.files),
+        }
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> Plan:
+        return cls(
+            objective=str(value["objective"]),
+            steps=tuple(str(item) for item in value["steps"]),
+            files=tuple(str(item) for item in value["files"]),
+        )
+
+
+@dataclass(slots=True)
+class CodingTask:
+    id: str
+    plan: Plan
+    plan_hash: str
+    status: TaskStatus
+    created_at: str
+    approved_by: str | None = None
+    approved_at: str | None = None
+    approved_plan_hash: str | None = None
+    developer_result: dict[str, Any] | None = None
+    review_result: dict[str, Any] | None = None
+    history: list[dict[str, str]] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        value = asdict(self)
+        value["plan"] = self.plan.to_dict()
+        value["status"] = self.status.value
+        return value
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> CodingTask:
+        return cls(
+            id=str(value["id"]),
+            plan=Plan.from_dict(value["plan"]),
+            plan_hash=str(value["plan_hash"]),
+            status=TaskStatus(value["status"]),
+            created_at=str(value["created_at"]),
+            approved_by=value.get("approved_by"),
+            approved_at=value.get("approved_at"),
+            approved_plan_hash=value.get("approved_plan_hash"),
+            developer_result=value.get("developer_result"),
+            review_result=value.get("review_result"),
+            history=list(value.get("history", [])),
+        )
+

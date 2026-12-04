@@ -1,0 +1,7 @@
+"""Minimal approval-gated coding agents team."""
+
+from .orchestrator import Orchestrator
+
+__all__ = ["Orchestrator"]
+__version__ = "0.1.0"
+
