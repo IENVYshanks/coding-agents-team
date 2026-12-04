@@ -10,7 +10,7 @@ developer_command = [
   "python",
   "src/coding_team/opencode_adapter.py",
   "--model",
-  "ollama/qwen2.5-coder:7b",
+  "ollama/qwen3:4b-instruct",
 ]
 
 # Commands run in order after implementation. They execute without a shell.

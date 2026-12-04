@@ -21,18 +21,25 @@ class OpenCodeAdapterTests(unittest.TestCase):
         self.assertIn("- src/health.py", prompt)
         self.assertIn("- tests/test_health.py", prompt)
         self.assertIn("only these approved files", prompt)
+        self.assertIn("already approved this exact objective", prompt)
+        self.assertIn("Do not ask for approval again", prompt)
+        self.assertIn("Start now by using the read tool", prompt)
+        self.assertIn("zero changes is a failure", prompt)
 
     def test_request_rejects_parent_traversal(self) -> None:
         with self.assertRaises(ValueError):
             read_request(io.StringIO('{"objective":"bad","files":["../secret"]}'))
 
     def test_command_uses_noninteractive_local_model(self) -> None:
-        command = build_command("opencode.cmd", "ollama/qwen2.5-coder:7b", "prompt")
+        command = build_command(
+            "opencode.cmd", "ollama/qwen3:4b-instruct", "first line\nsecond line"
+        )
 
         self.assertEqual(command[0:2], ("opencode.cmd", "run"))
         self.assertIn("--standalone", command)
         self.assertIn("--auto", command)
-        self.assertIn("ollama/qwen2.5-coder:7b", command)
+        self.assertIn("ollama/qwen3:4b-instruct", command)
+        self.assertEqual(command[-1], "first line second line")
 
 
 if __name__ == "__main__":

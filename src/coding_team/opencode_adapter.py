@@ -10,7 +10,7 @@ import sys
 from pathlib import PurePosixPath
 from typing import Any, TextIO
 
-DEFAULT_MODEL = "ollama/qwen2.5-coder:7b"
+DEFAULT_MODEL = "ollama/qwen3:4b-instruct"
 
 
 def read_request(stream: TextIO) -> tuple[str, tuple[str, ...]]:
@@ -36,7 +36,14 @@ def read_request(stream: TextIO) -> tuple[str, tuple[str, ...]]:
 
 def build_prompt(objective: str, files: tuple[str, ...]) -> str:
     file_list = "\n".join(f"- {path}" for path in files)
-    return f"""Implement this approved coding task:
+    return f"""Implement this coding task now.
+
+Approval context:
+- The project owner already approved this exact objective and file scope.
+- The coding-team orchestrator validated and recorded that approval before invoking you.
+- This satisfies AGENTS.md. Do not ask for approval again and do not merely propose a plan.
+
+Approved objective:
 
 {objective}
 
@@ -44,16 +51,22 @@ You may create or modify only these approved files:
 {file_list}
 
 Requirements:
+- Start now by using the read tool on relevant existing approved files.
+- After reading, use edit or write tools to implement the objective immediately.
+- You must make at least one actual approved file change; zero changes is a failure.
 - Work directly in the current repository copy.
 - Do not modify any file outside the approved list.
 - Do not delete files.
 - Do not use shell commands, network tools, sub-agents, or external directories.
 - Read existing project files when needed for context.
-- Finish by briefly summarizing the changes. Do not merely propose a plan.
+- Finish by briefly summarizing the changes.
 """
 
 
 def build_command(executable: str, model: str, prompt: str) -> tuple[str, ...]:
+    normalized_prompt = " ".join(
+        line.strip() for line in prompt.splitlines() if line.strip()
+    )
     return (
         executable,
         "run",
@@ -64,7 +77,7 @@ def build_command(executable: str, model: str, prompt: str) -> tuple[str, ...]:
         "build",
         "--model",
         model,
-        prompt,
+        normalized_prompt,
     )
 
 

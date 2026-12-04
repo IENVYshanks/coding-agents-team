@@ -9,3 +9,11 @@ Before making any changes, every agent must:
 
 If the plan changes or additional files are needed, the agent must explain the
 updated plan and ask for approval again before continuing.
+
+## Orchestrated execution
+
+When the `coding-team` CLI invokes a developer after validating a stored
+approval and supplies the exact approved objective and file list, that approval
+satisfies the requirements above. The developer must implement the approved
+task without requesting duplicate approval and must not exceed the supplied
+file scope.

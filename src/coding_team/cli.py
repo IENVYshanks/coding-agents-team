@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .agents import DryRunDeveloper, PassingTester, Planner, ScopeReviewer
+from .doctor import run_doctor
 from .execution import CommandTester, StagedCommandDeveloper
 from .orchestrator import Orchestrator
 from .store import SQLiteTaskStore
@@ -37,6 +38,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     status = commands.add_parser("status", help="show a task")
     status.add_argument("task_id")
+    commands.add_parser("doctor", help="check local tools, service, model, and config")
     return parser
 
 
@@ -81,6 +83,10 @@ def _orchestrator(state_db: Path, config: Path, real_execution: bool) -> Orchest
 def main(argv: list[str] | None = None) -> int:
     arguments = _build_parser().parse_args(argv)
     try:
+        if arguments.command == "doctor":
+            result = run_doctor(arguments.config)
+            print(json.dumps(result, indent=2))
+            return 0 if result["ok"] else 1
         real_execution = arguments.command == "run" and not getattr(arguments, "dry_run", False)
         team = _orchestrator(arguments.state_db, arguments.config, real_execution)
         if arguments.command == "plan":

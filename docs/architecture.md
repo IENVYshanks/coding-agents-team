@@ -6,7 +6,7 @@
 > future work.
 
 The default provider adapter is OpenCode with the local Ollama model
-`qwen2.5-coder:7b`. OpenCode supplies the editing loop while the orchestrator
+`qwen3:4b-instruct`. OpenCode supplies the editing loop while the orchestrator
 retains approval, staging, scope enforcement, testing, and review authority.
 
 ## 1. Purpose

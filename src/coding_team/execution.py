@@ -14,7 +14,15 @@ from typing import Any
 from .models import Plan
 
 _IGNORED_DIRECTORIES = {".git", ".coding-team", ".venv", "__pycache__"}
-_ALLOWED_ENVIRONMENT = {"PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"}
+_ALLOWED_ENVIRONMENT = {
+    "PATH",
+    "PATHEXT",
+    "PYTHONPATH",
+    "SYSTEMROOT",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +58,13 @@ class CommandExecutor:
             for key, value in os.environ.items()
             if key.upper() in _ALLOWED_ENVIRONMENT
         }
+        source_path = str(self.workspace / "src")
+        existing_python_path = environment.get("PYTHONPATH")
+        environment["PYTHONPATH"] = (
+            source_path
+            if not existing_python_path
+            else source_path + os.pathsep + existing_python_path
+        )
         started = time.monotonic()
         try:
             completed = subprocess.run(
@@ -149,6 +164,16 @@ class StagedCommandDeveloper:
             changed = sorted(
                 path for path in set(before) | set(after) if before.get(path) != after.get(path)
             )
+            if not changed:
+                details = "\n".join(
+                    value.strip()
+                    for value in (command_result.stdout, command_result.stderr)
+                    if value.strip()
+                )
+                message = "developer command completed without changing any files"
+                if details:
+                    message += f":\n{details}"
+                raise RuntimeError(message)
             unexpected = sorted(set(changed) - approved_paths)
             if unexpected:
                 raise PermissionError(

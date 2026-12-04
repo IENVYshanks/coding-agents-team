@@ -46,6 +46,7 @@ coding-team plan --objective "Add a health endpoint" --files src/health.py tests
 coding-team approve <TASK_ID> --by "Project owner"
 coding-team run <TASK_ID>
 coding-team status <TASK_ID>
+coding-team doctor
 ```
 
 The `plan` command does not implement anything. Configure
@@ -54,22 +55,27 @@ command receives JSON on standard input containing the objective and approved
 files. It runs in a temporary workspace, and only approved changed files are
 copied back after success.
 
+Run `coding-team doctor` before real execution to validate the team configuration,
+OpenCode installation, local Ollama service, and configured model. It prints
+structured JSON and exits nonzero when a required component is unavailable. The
+command performs read-only local checks and never downloads models.
+
 To verify the workflow without executing a configured coding command:
 
 ```powershell
 coding-team run <TASK_ID> --dry-run
 ```
 
-Out-of-scope changes, deletions, timeouts, failed tests, and concurrent live-file
-changes fail closed.
+Empty or out-of-scope changes, deletions, timeouts, failed tests, and concurrent
+live-file changes fail closed.
 
 ## Free local AI adapter
 
-The default Developer uses OpenCode with Ollama and `qwen2.5-coder:7b`:
+The default Developer uses OpenCode with Ollama and `qwen3:4b-instruct`:
 
 ```powershell
 npm.cmd install --global @opencode/cli
-ollama pull qwen2.5-coder:7b
+ollama pull qwen3:4b-instruct
 ```
 
 OpenCode runs non-interactively in the staged repository. The project
