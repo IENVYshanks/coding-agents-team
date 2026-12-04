@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, cast
+
+
+def _empty_history() -> list[dict[str, str]]:
+    return []
 
 
 class TaskStatus(StrEnum):
@@ -55,7 +59,7 @@ class CodingTask:
     review_result: dict[str, Any] | None = None
     documentation_result: dict[str, Any] | None = None
     error: str | None = None
-    history: list[dict[str, str]] = field(default_factory=list)
+    history: list[dict[str, str]] = field(default_factory=_empty_history)
 
     def to_dict(self) -> dict[str, Any]:
         value = asdict(self)
@@ -80,6 +84,6 @@ class CodingTask:
             review_result=value.get("review_result"),
             documentation_result=value.get("documentation_result"),
             error=value.get("error"),
-            history=list(value.get("history", [])),
+            history=cast(list[dict[str, str]], value.get("history", [])),
         )
 

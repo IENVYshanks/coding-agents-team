@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 from pathlib import PurePosixPath
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 DEFAULT_MODEL = "ollama/qwen3:4b-instruct"
 
@@ -16,17 +16,19 @@ DEFAULT_MODEL = "ollama/qwen3:4b-instruct"
 def read_request(stream: TextIO) -> tuple[str, tuple[str, ...]]:
     value: Any = json.load(stream)
     if not isinstance(value, dict):
-        raise ValueError("adapter input must be a JSON object")
-    objective = value.get("objective")
-    files = value.get("files")
+        raise TypeError("adapter input must be a JSON object")
+    request = cast(dict[str, Any], value)
+    objective = request.get("objective")
+    raw_files = request.get("files")
     if not isinstance(objective, str) or not objective.strip():
         raise ValueError("objective must be a non-empty string")
-    if not isinstance(files, list) or not files:
+    if not isinstance(raw_files, list) or not raw_files:
         raise ValueError("files must be a non-empty array")
+    files = cast(list[Any], raw_files)
     normalized: list[str] = []
     for item in files:
         if not isinstance(item, str):
-            raise ValueError("every file must be a string")
+            raise TypeError("every file must be a string")
         path = PurePosixPath(item.replace("\\", "/"))
         if path.is_absolute() or ".." in path.parts or not path.parts:
             raise ValueError(f"file must be a safe relative path: {item!r}")
@@ -103,7 +105,13 @@ def main(argv: list[str] | None = None) -> int:
             timeout=arguments.timeout,
             check=False,
         )
-    except (json.JSONDecodeError, OSError, subprocess.TimeoutExpired, ValueError) as error:
+    except (
+        json.JSONDecodeError,
+        OSError,
+        subprocess.TimeoutExpired,
+        TypeError,
+        ValueError,
+    ) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)
         return 1
     if completed.stdout:

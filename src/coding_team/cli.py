@@ -5,7 +5,7 @@ import json
 import sys
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from .agents import (
     DocumentationReporter,
@@ -52,9 +52,10 @@ def _build_parser() -> argparse.ArgumentParser:
 def _execution_config(path: Path) -> tuple[tuple[str, ...], tuple[tuple[str, ...], ...], int]:
     with path.open("rb") as stream:
         value: dict[str, Any] = tomllib.load(stream)
-    execution = value.get("execution", {})
-    if not isinstance(execution, dict):
-        raise ValueError("[execution] configuration must be a table")
+    raw_execution = value.get("execution", {})
+    if not isinstance(raw_execution, dict):
+        raise TypeError("[execution] configuration must be a table")
+    execution = cast(dict[str, Any], raw_execution)
     developer = tuple(str(part) for part in execution.get("developer_command", []))
     tests = tuple(
         tuple(str(part) for part in command)
@@ -108,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
             task = team.get(arguments.task_id)
         print(json.dumps(task.to_dict(), indent=2))
         return 0
-    except (KeyError, OSError, PermissionError, RuntimeError, ValueError) as error:
+    except (KeyError, OSError, PermissionError, RuntimeError, TypeError, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)
         return 1
 

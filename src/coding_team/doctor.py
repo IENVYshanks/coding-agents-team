@@ -6,7 +6,7 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, TypedDict, cast
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
 Which = Callable[[str], str | None]
@@ -43,15 +43,17 @@ def _command_result(
 def _configured_model(path: Path) -> str:
     with path.open("rb") as stream:
         value: dict[str, Any] = tomllib.load(stream)
-    execution = value.get("execution")
-    if not isinstance(execution, dict):
-        raise ValueError("[execution] configuration must be a table")
+    raw_execution = value.get("execution")
+    if not isinstance(raw_execution, dict):
+        raise TypeError("[execution] configuration must be a table")
+    execution = cast(dict[str, Any], raw_execution)
     raw_command = execution.get("developer_command")
-    if not isinstance(raw_command, list) or not all(
-        isinstance(part, str) for part in raw_command
-    ):
-        raise ValueError("execution.developer_command must be an array of strings")
-    command = [str(part) for part in raw_command]
+    if not isinstance(raw_command, list):
+        raise TypeError("execution.developer_command must be an array of strings")
+    command_parts = cast(list[Any], raw_command)
+    if not all(isinstance(part, str) for part in command_parts):
+        raise TypeError("execution.developer_command must be an array of strings")
+    command = [str(part) for part in command_parts]
     try:
         model_index = command.index("--model") + 1
         model = command[model_index]
@@ -74,7 +76,7 @@ def run_doctor(
     try:
         model = _configured_model(config_path)
         checks.append({"name": "configuration", "ok": True, "detail": str(config_path)})
-    except (OSError, tomllib.TOMLDecodeError, ValueError) as error:
+    except (OSError, tomllib.TOMLDecodeError, TypeError, ValueError) as error:
         checks.append({"name": "configuration", "ok": False, "detail": str(error)})
 
     opencode_name = "opencode.cmd" if os.name == "nt" else "opencode"
@@ -98,7 +100,7 @@ def run_doctor(
                 for line in listing.splitlines()[1:]
                 if line.split()
             }
-        detail = version if version_ok else version
+        detail = version
         if not list_ok:
             detail = f"{detail}; service unavailable: {listing}".strip("; ")
         checks.append({"name": "ollama", "ok": version_ok and list_ok, "detail": detail})
@@ -108,7 +110,11 @@ def run_doctor(
         {
             "name": "model",
             "ok": model_ok,
-            "detail": model if model_ok else f"not installed: {model or 'unknown'}",
+            "detail": (
+                model
+                if model_ok and model is not None
+                else f"not installed: {model or 'unknown'}"
+            ),
         }
     )
     return {"ok": all(bool(check["ok"]) for check in checks), "checks": checks}

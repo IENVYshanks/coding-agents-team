@@ -88,11 +88,15 @@ class CodingTeamTests(unittest.TestCase):
 
         self.assertEqual(approved.approved_plan_hash, task.plan_hash)
         self.assertEqual(completed.status, TaskStatus.COMPLETED)
-        self.assertTrue(completed.review_result["approved"])
+        review_result = completed.review_result
+        assert review_result is not None
+        self.assertTrue(review_result["approved"])
         self.assertEqual(self.developer.calls, 1)
         self.assertEqual(self.tester.calls, 1)
         self.assertEqual(self.documentation.calls, 1)
-        self.assertEqual(completed.documentation_result["status"], "documented")
+        documentation_result = completed.documentation_result
+        assert documentation_result is not None
+        self.assertEqual(documentation_result["status"], "documented")
         self.assertEqual(
             [event["state"] for event in self.store.events(task.id)],
             [
@@ -134,7 +138,9 @@ class CodingTeamTests(unittest.TestCase):
         completed = self.team.execute(task.id)
 
         self.assertEqual(completed.status, TaskStatus.FAILED)
-        self.assertFalse(completed.security_result["approved"])
+        security_result = completed.security_result
+        assert security_result is not None
+        self.assertFalse(security_result["approved"])
         self.assertIsNone(completed.review_result)
         self.assertEqual(self.documentation.calls, 0)
 
@@ -154,7 +160,9 @@ class CodingTeamTests(unittest.TestCase):
         completed = self.team.execute(task.id)
 
         self.assertEqual(completed.status, TaskStatus.FAILED)
-        self.assertEqual(completed.security_result["findings"], ["blocked"])
+        security_result = completed.security_result
+        assert security_result is not None
+        self.assertEqual(security_result["findings"], ["blocked"])
         self.assertIsNone(completed.review_result)
         self.assertEqual(self.documentation.calls, 0)
 

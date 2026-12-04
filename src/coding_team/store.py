@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol, cast
 
 from .models import CodingTask
 
@@ -70,8 +70,8 @@ class SQLiteTaskStore:
             raise KeyError(f"task not found: {task_id}")
         value = json.loads(row["record_json"])
         if not isinstance(value, dict):
-            raise ValueError("invalid task record")
-        return CodingTask.from_dict(value)
+            raise TypeError("invalid task record")
+        return CodingTask.from_dict(cast(dict[str, Any], value))
 
     def append_event(self, task_id: str, occurred_at: str, state: str) -> None:
         self._connection.execute(
